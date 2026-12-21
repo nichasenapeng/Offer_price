@@ -1582,6 +1582,9 @@ body.team-fsc .frt-only{display:none !important}
 </div>
 
 <script>
+/* (ต้องอยู่ <script> ตัวแรก เพราะฟอร์มใช้ตอนโหลด) ฝ่าย FSC ใช้ราคาเป็นบาท/กก. ฝ่าย Export ใช้ USD/MT — ชื่อคอลัมน์ในชีท ('ราคาเสนอ (USD/MT)') คงเดิม */
+function isFsc_() { return window._team === 'fsc'; }
+function priceUnit_() { return isFsc_() ? 'THB/kg' : 'USD/MT'; }
 var prodCount = 0;
 var currentTab = 1;
 var completedTabs = {};
@@ -2577,9 +2580,6 @@ var TEAMS = {
     sheetApprove: 'https://docs.google.com/spreadsheets/d/1l_qOicEElRvnVsUH-ES_RJbHRhvq-lle006DiY6bFfs/edit'
   }
 };
-/* ฝ่าย FSC ใช้ราคาเป็นบาท/กก. ฝ่าย Export ใช้ USD/MT — ชื่อคอลัมน์ในชีท ('ราคาเสนอ (USD/MT)') คงเดิม */
-function isFsc_() { return window._team === 'fsc'; }
-function priceUnit_() { return isFsc_() ? 'THB/kg' : 'USD/MT'; }
 function teamReady_(key) { var t = TEAMS[key]; return !!(t && t.offerUrl && t.approveUrl && t.pass); }
 window._team = 'export';
 function setTeam_(key) {
