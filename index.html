@@ -1767,11 +1767,11 @@ function fromISO_(v) {
 var REQ_PROD = [
   ['.pp-type', 'ประเภทสินค้า / Product'],
   ['.pp-qty',  'Quantity Request (FCL/MT)'],
-  ['.pp-idea', 'Idea Price (USD/MT or THB/KG)']
+  ['.pp-idea', 'Idea Price']
 ];
 var REQ_OFFER_ALL = [
   ['.pp-period',       'Shipment ที่จะเสนอ'],
-  ['.pp-offer-price',  'ราคาเสนอ (USD/MT)'],
+  ['.pp-offer-price',  'ราคาเสนอ'],
   ['.pp-offer-margin', '%Margin (Offer)'],
   ['.pp-qty-month',    'Quantity per Month (MT)'],
   ['.pp-offer-date',   'DATE (วันที่จะเสนอ)'],
@@ -1860,7 +1860,7 @@ function addProduct(data) {
         '<input class="pp-months" type="text" value="' + (data.months||'') + '"></div>' +
     '</div>' +
     '<div class="g2" style="margin-bottom:10px">' +
-      '<div class="field"><label>Idea Price (USD/MT or THB/KG) <span class="req">*</span></label>' +
+      '<div class="field"><label>Idea Price (' + (isFsc_() ? 'THB/kg' : 'USD/MT or THB/KG') + ') <span class="req">*</span></label>' +
         '<input class="pp-idea" type="text" value="' + (data.idea||'') + '"></div>' +
       '<div class="field"><label>%Margin (Idea)</label>' +
         '<input class="pp-margin" type="text" placeholder="เช่น 45 (ไม่ต้องใส่ %)" value="' + (data.margin||'') + '"></div>' +
@@ -1874,9 +1874,9 @@ function addProduct(data) {
     '<div class="g3" style="margin-bottom:10px">' +
       '<div class="field"><label>Shipment ที่จะเสนอ <span class="req req-offer">*</span></label>' +
         '<input class="pp-period" type="text" placeholder="เช่น Oct/Nov 2026" value="' + (data.period||'') + '"></div>' +
-      '<div class="field"><label><span class="lbl-offer">ราคาเสนอ (USD/MT)</span>' +
-        '<span class="lbl-idea">ราคาที่ให้เป็นไอเดีย (USD/MT)</span> <span class="req req-first">*</span></label>' +
-        '<input class="pp-offer-price" type="text" placeholder="เช่น $3,625" value="' + (data.offerPrice||'') + '" oninput="calcFreight(this)"></div>' +
+      '<div class="field"><label><span class="lbl-offer">ราคาเสนอ (' + priceUnit_() + ')</span>' +
+        '<span class="lbl-idea">ราคาที่ให้เป็นไอเดีย (' + priceUnit_() + ')</span> <span class="req req-first">*</span></label>' +
+        '<input class="pp-offer-price" type="text" placeholder="' + (isFsc_() ? 'เช่น 45.50' : 'เช่น $3,625') + '" value="' + (data.offerPrice||'') + '" oninput="calcFreight(this)"></div>' +
       '<div class="field"><label>%Margin (Offer) <span class="req req-first">*</span></label>' +
         '<input class="pp-offer-margin" type="text" placeholder="เช่น 48.6 (ไม่ต้องใส่ %)" value="' + (data.offerMargin||'') + '"></div>' +
     '</div>' +
@@ -2561,7 +2561,7 @@ var TEAMS = {
     offerUrl:   'https://script.google.com/macros/s/AKfycbyAfBG-BNJfw7y7MnbC6t4zC4Vckewu-VGQBBgSnEhAXqHEYRyFxjmKuvoLZxpM-Lw/exec',
     approveUrl: 'https://script.google.com/macros/s/AKfycbzaa16CiQbLUhCNTiIkVSuFhCfEgrYsz342t6GmOc1c-IY3KiOEmvS4ZWXcZHwMAtTS/exec',
     pass: 'approvexx',
-    gate: 'Ex@2027',   // รหัสก่อนเข้าฝ่าย (แยกจากรหัสผู้อนุมัติ)
+    gate: 'Export2027!',   // รหัสก่อนเข้าฝ่าย (แยกจากรหัสผู้อนุมัติ)
     autoA1: ['NICHA'], // คนกรอกใบที่เป็น Approve 1 ด้วย — ใบที่คนเหล่านี้ส่ง Approve 1 อนุมัติให้เลย
     sheetOffer:   'https://docs.google.com/spreadsheets/d/15fxIAqk32f898h4nN-CG1HstFe3GPSy-33ALiJlJHwU/edit',
     sheetApprove: 'https://docs.google.com/spreadsheets/d/1ZKrNVK1Mgffl1UqTGw8QxMld3hpTnlfZgpcgrwoNyHU/edit'
@@ -2577,6 +2577,9 @@ var TEAMS = {
     sheetApprove: 'https://docs.google.com/spreadsheets/d/1l_qOicEElRvnVsUH-ES_RJbHRhvq-lle006DiY6bFfs/edit'
   }
 };
+/* ฝ่าย FSC ใช้ราคาเป็นบาท/กก. ฝ่าย Export ใช้ USD/MT — ชื่อคอลัมน์ในชีท ('ราคาเสนอ (USD/MT)') คงเดิม */
+function isFsc_() { return window._team === 'fsc'; }
+function priceUnit_() { return isFsc_() ? 'THB/kg' : 'USD/MT'; }
 function teamReady_(key) { var t = TEAMS[key]; return !!(t && t.offerUrl && t.approveUrl && t.pass); }
 window._team = 'export';
 function setTeam_(key) {
@@ -2754,7 +2757,7 @@ function parseSheetRows(rows) {
       // Apps Script grouped แล้ว → แปลงแต่ละ product
       products = row.products.map(function(p) {
         var ip = cleanCell_(p['Idea Price']);
-        var ipDisplay = ip ? (ip.indexOf('$') === 0 ? ip : '$' + ip) : '';
+        var ipDisplay = ip ? ((isFsc_() || ip.indexOf('$') === 0) ? ip : '$' + ip) : '';
         // DATE / VALID ของแต่ละสินค้าฝังอยู่ในหมายเหตุของแถวนั้น — มีเมื่อ Apps Script ส่ง 'หมายเหตุ' มาด้วย
         var pm = stripMeta_(cleanCell_(p['หมายเหตุ'] || ''));
         return {
@@ -2790,7 +2793,7 @@ function parseSheetRows(rows) {
     } else {
       // fallback: single row แบบเดิม
       var ideaRaw = g(row, 'Idea Price');
-      var ideaDisplay = ideaRaw ? (ideaRaw.indexOf('$') === 0 ? ideaRaw : '$' + ideaRaw) : '';
+      var ideaDisplay = ideaRaw ? ((isFsc_() || ideaRaw.indexOf('$') === 0) ? ideaRaw : '$' + ideaRaw) : '';
       products = [{
         type:      g(row, 'Product'),
         spec:      g(row, 'Specification'),
@@ -3421,7 +3424,7 @@ function unsavedPriceHint_(ref, d) {
 function fmtPrice_(v) {
   var t = String(v == null ? '' : v).trim();
   if (!t) return '';
-  return /^[\d.,]+$/.test(t) ? '$' + t + '/MT' : t;
+  return /^[\d.,]+$/.test(t) ? (isFsc_() ? t + ' THB/kg' : '$' + t + '/MT') : t;
 }
 
 /* ── bidding: จับคู่ใบใหม่กับใบเดิม ──
@@ -3511,7 +3514,7 @@ function fbApproverBlock_(d) {
     (av.closeRemark ? '<div class="fb-appr-idea"><b>ไอเดียราคาที่ให้ลูกค้า' + (av.closeDate ? ' (' + thaiDate(av.closeDate) + ')' : '') + ':</b> ' + draftEsc_(av.closeRemark) + '</div>' : '') +
     fbBlock_(d, false) +
     '<div class="fb-reply-form"><div class="fb-reply-t">ผู้อนุมัติตอบ feedback (ราคา/เงื่อนไขที่อนุมัติ หรือเหตุผล)</div>' +
-      '<textarea id="fb-reply-' + d.ref + '" class="close-input close-remark" rows="2" placeholder="เช่น อนุมัติ +50 USD/MT ตามที่ขอ / ไม่อนุมัติ ต้นทุนไม่พอ"></textarea>' +
+      '<textarea id="fb-reply-' + d.ref + '" class="close-input close-remark" rows="2" placeholder="เช่น อนุมัติ +' + (isFsc_() ? '1 THB/kg' : '50 USD/MT') + ' ตามที่ขอ / ไม่อนุมัติ ต้นทุนไม่พอ"></textarea>' +
       ['A1', 'A2'].map(function(sl) { return fbReplyRow_(d.ref, sl); }).join('') +
     '</div></div>';
 }
@@ -3900,7 +3903,7 @@ function thaiDate(iso) {
 var CLOSE_FIELDS = [
   { key: 'closeShipment', id: 'close-shipment', label: 'Shipment ที่ปิดการขาย', from: 'period' },
   { key: 'closeQty',      id: 'close-qty',      label: 'Quantity',              from: 'qtyMonth' },
-  { key: 'closePrice',    id: 'close-price',    label: 'ราคาปิดการขาย (USD/MT)', from: 'offerPrice' },
+  { key: 'closePrice',    id: 'close-price',    get label() { return 'ราคาปิดการขาย (' + priceUnit_() + ')'; }, from: 'offerPrice' },
   { key: 'closeMargin',   id: 'close-margin',   label: '%Margin',               from: 'offerMargin' }
 ];
 
@@ -4020,7 +4023,7 @@ function closePriceDefault_(d, i) {
   else raw = approvedPrice_(d.ref, d);
   raw = String(raw || '').trim();
   // ตัวเลขล้วน (มีหน่วย USD/MT ต่อท้ายได้) → ตัวเลข
-  var m = raw.match(/^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:USD\s*\/\s*MT|USD|\$\s*\/\s*MT)?\s*$/i);
+  var m = raw.match(/^[$฿]?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:USD\s*\/\s*MT|USD|\$\s*\/\s*MT|THB\s*\/\s*kg|THB|฿)?\s*$/i);
   if (m) return m[1].replace(/,/g, '');
   // ผู้อนุมัติบางคนพิมพ์ข้อความปนในช่องราคา ("ok krub แต่ให้ที่ 1 FCL/month", "3800, 4000")
   // หน้า Summary อ่านราคาจากตัวเลขตัวแรก เติมตรง ๆ แล้วยอดเงินจะเพี้ยน จึงเติมเฉพาะเมื่อมีตัวเลขที่ดูเหมือนราคา (500–999,999)
@@ -4115,7 +4118,7 @@ function closeSale(ref, result) {
   postSaleState(ref, vals ? result + '|' + vals.join('|') + (fbStr ? '|' + fbStr : '') : result);
   var doneMsg = { 'closed-won': 'บันทึกแล้ว: ปิดการขายได้ ' + (closeIsPerProduct_(approvals[ref])
                     ? closeRows_(dOf, approvals[ref]).length + ' สินค้า'
-                    : approvals[ref].closePrice + ' USD/MT'),
+                    : approvals[ref].closePrice + ' ' + priceUnit_()),
                   'closed-lost': 'บันทึกแล้ว: ไม่ปิดการขาย',
                   'not-offered': 'บันทึกแล้ว: ไม่เสนอราคานี้ให้ลูกค้า',
                   'idea-given':  'บันทึกแล้ว: ให้ไอเดียราคา — รอติดตามผล' };
@@ -4514,7 +4517,7 @@ function renderCards() {
         return '<div class="vote-slot-wrap">' +
           '<div class="slot-label">' + label + '</div>' +
           voteArea +
-          '<div class="close-field ap-price-field"><label>ราคาที่อนุมัติ (USD/MT)' +
+          '<div class="close-field ap-price-field"><label>ราคาที่อนุมัติ (' + priceUnit_() + ')' +
             (nProd > 1 ? ' <span class="ap-price-hint">— แยกตามสินค้า</span>'
               : prods.length > 1 ? ' <span class="ap-price-hint">— ใช้กับทุกแถว (สินค้าเดียวกัน)</span>' : '') + '</label>' +
             priceInputs +
@@ -4825,7 +4828,7 @@ function renderSummary_() {
   won.forEach(function(d){
     closeRows_(d, approvals[d.ref]).forEach(function(r) {
       var q = numOf(r.qty, 'MT'), p = numOf(r.price);
-      grandQty += q; grandVal += q * p;
+      grandQty += q; grandVal += q * p * (isFsc_() ? 1000 : 1);
     });
   });
   var fmt = function(n, dec){ return n.toLocaleString('en-US', {minimumFractionDigits: dec||0, maximumFractionDigits: dec||0}); };
@@ -4867,7 +4870,7 @@ function renderSummary_() {
     items.forEach(function(it){
       closeRows_(it.d, it.av).forEach(function(r) {
         var q = numOf(r.qty, 'MT'), p = numOf(r.price);
-        dq += q; dv += q * p;
+        dq += q; dv += q * p * (isFsc_() ? 1000 : 1);
       });
     });
     var rows = items.map(function(it) {
@@ -4891,7 +4894,7 @@ function renderSummary_() {
         '<div class="sum-day-stats">' +
           '<span>' + items.length + ' ดีล</span>' +
           '<span>รวม <b>' + fmt(dq, dq % 1 ? 2 : 0) + '</b> MT</span>' +
-          '<span>มูลค่า <b>$' + fmt(dv) + '</b></span>' +
+          '<span>มูลค่า <b>' + (isFsc_() ? '฿' : '$') + fmt(dv) + '</b></span>' +
         '</div>' +
       '</div>' +
       '<div class="card-products" style="padding-top:0">' +
@@ -4903,7 +4906,7 @@ function renderSummary_() {
 
   html += '<div class="sum-grand"><span>รวมทั้งหมด ' + won.length + ' ดีล</span>' +
     '<span>ปริมาณรวม <b>' + fmt(grandQty, grandQty % 1 ? 2 : 0) + ' MT</b></span>' +
-    '<span>มูลค่ารวม <b>$' + fmt(grandVal) + '</b></span></div>';
+    '<span>มูลค่ารวม <b>' + (isFsc_() ? '฿' : '$') + fmt(grandVal) + '</b></span></div>';
 
   c.innerHTML = html;
 }
@@ -5107,7 +5110,7 @@ function enterRole(role) {
     if (hd0) hd0.textContent = 'สรุปการปิดการขายรายวัน';
     var sub0 = document.querySelector('#approve-app .hdr-sub');
     if (sub0) sub0.textContent = 'Daily Sales Summary' + teamSuffix_();
-    var lbl = {'st-total':['วันที่มีการปิดขาย','Days'], 'st-pend':['ดีลที่ปิดได้','Deals Won'], 'st-appr':['ปริมาณรวม (MT)','Total Volume'], 'st-rej':['มูลค่ารวม (USD)','Total Value']};
+    var lbl = {'st-total':['วันที่มีการปิดขาย','Days'], 'st-pend':['ดีลที่ปิดได้','Deals Won'], 'st-appr':['ปริมาณรวม (MT)','Total Volume'], 'st-rej':['มูลค่ารวม (' + (isFsc_() ? 'THB' : 'USD') + ')','Total Value']};
     Object.keys(lbl).forEach(function(id){
       var v = document.getElementById(id); if (!v) return;
       v.parentNode.querySelector('.stat-label').textContent = lbl[id][0];
