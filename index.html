@@ -640,6 +640,10 @@ body::before, body::after { display: none !important; }
   display:inline-flex;align-items:center;gap:3px;
   padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;
 }
+.pay-line{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid var(--border)}
+.pay-line b{display:block;font-size:.85rem}
+.pay-line span{display:block;font-size:.85rem;color:var(--ink-soft);white-space:pre-line}
+.pay-line button{flex-shrink:0}
 .tag-incoterm{background:#f3f4f6;color:var(--ink-soft);border:1px solid var(--border)}
 .tag-payment {background:#eff6ff;color:#3B5A8C;border:1px solid #bfdbfe}
 .tag-port    {background:#f0fdf4;color:#166534;border:1px solid #bbf7d0}
@@ -1374,7 +1378,8 @@ body.team-fsc .frt-only{display:none !important}
         </div>
         <div class="field">
           <label for="t-payment">Payment Term</label>
-          <input id="t-payment" type="text" placeholder="เช่น LC at Sight, TT 30 days">
+          <input id="t-payment" type="text" list="payment-list" autocomplete="off" placeholder="เลือกจากรายการ หรือพิมพ์เอง">
+          <datalist id="payment-list"></datalist>
         </div>
         <div class="field">
           <label for="t-order-type">ประเภทออเดอร์</label>
@@ -1496,6 +1501,12 @@ body.team-fsc .frt-only{display:none !important}
       </div>
     </div>
 
+    <div class="set-card frt-only" id="set-payment-card">
+      <div class="set-title">Payment Term — MALAYSIA และลูกค้าเฉพาะราย</div>
+      <div class="set-hint">กดคัดลอกไปใช้ได้ หรือเลือกจากช่อง Payment Term ตอนกรอกใบเสนอราคา</div>
+      <div id="set-payterms"></div>
+    </div>
+
     <div class="set-card">
       <div class="set-title">ลิงก์ระบบ</div>
       <div class="set-hint">ลิงก์เข้าโหมดตรง — คัดลอกไปส่งให้ทีม จะเปิดเข้าหน้านั้นทันทีไม่ต้องเลือกโหมด</div>
@@ -1603,6 +1614,46 @@ var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyAfBG-BNJfw7y7Mn
 /* ค่าเริ่มต้นจากหน้าตั้งค่า — ประกาศไว้ต้นไฟล์เพราะ addProduct() ถูกเรียกตอนโหลด */
 function getSettings() {
   try { return JSON.parse(localStorage.getItem('sf_settings') || '{}'); } catch (e) { return {}; }
+}
+
+/* ── Payment Term ทีมขายต่างประเทศ (MALAYSIA และลูกค้าเฉพาะราย) — โชว์ในหน้าตั้งค่า และเป็นตัวเลือกในช่อง Payment Term ── */
+var PAY_EXW = 'ex-works without export documents';
+var PAY_TERMS = [
+  {g:'MALAYSIA — Without Documents (' + PAY_EXW + ')', items:[
+    {k:'1-3 FCL · มัดจำ 100,000 THB', v:'100,000 THB after confirmation as deposit, and 100% TT payment 1 day before loading date.'},
+    {k:'4-9 FCL · มัดจำ 500,000 THB', v:'500,000 THB after confirmation as deposit, and 100% TT payment 1 day before loading date.'},
+    {k:'>10 FCL · มัดจำ 1,000,000 THB', v:'1,000,000 THB after confirmation as deposit, and 100% TT payment 1 day before loading date.'},
+    {k:'Stock พร้อมโหลด', v:'100% TT payment within 1 day after confirmation'}
+  ]},
+  {g:'MALAYSIA — With Documents', items:[
+    {k:'With Documents', v:'30% TT payment as deposit after the offer has been confirmed, then 70% TT payment 7 days prior to the loading.'}
+  ]},
+  {g:'MALAYSIA — By Sea', items:[
+    {k:'By Sea', v:'TT 30-70 14days'}
+  ]},
+  {g:'ลูกค้าเฉพาะราย', items:[
+    {k:'SEA frozen', v:'30% After contract, 70% 10 days before loading'},
+    {k:'HT Foodtech', v:'T/T 30% DEPOSIT 15 DAYS PRIOR TO LOADING DATE, 70% WITHIN 7 DAYS PRIOR TO LOADING DATE.'},
+    {k:'SAUDIGOLD', v:'TT payment as deposit and 1st container of the concluded item after the offer has been confirmed, then 100% TT payment 10 days prior to the loading'}
+  ]},
+  {g:'TYSON MALAYSIA — Remark', items:[
+    {k:'Remark', remark:true, v:'1. This offer is following the incoterms of CFR with delivery by truck to the destination site in Malaysia, or CFR by sea at Klang PORT.\n2. The amount may be adjusted +/- 5% due to transportation method to complete a container.'}
+  ]}
+];
+function fillPaymentList() {
+  var dl = document.getElementById('payment-list');
+  if (!dl) return;
+  dl.innerHTML = '';
+  if (window._team === 'fsc') return;
+  PAY_TERMS.forEach(function(grp) {
+    grp.items.forEach(function(it) {
+      if (it.remark) return;
+      var o = document.createElement('option');
+      o.value = it.v;
+      o.label = it.k;
+      dl.appendChild(o);
+    });
+  });
 }
 
 /* ── ตารางค่าเฟรทรายเดือน แยกตาม port ── */
@@ -2383,6 +2434,7 @@ function renderSummary() {
 /* ── INIT & EVENT BINDING ── */
 addProduct();
 fillPortList();
+fillPaymentList();
 
 document.addEventListener('click', function(e) {
   var t = e.target;
@@ -2667,6 +2719,7 @@ function setTeam_(key) {
   var sh = document.querySelector('#setting-app .header-tag'); if (sh) sh.textContent = 'SETTING' + teamSuffix_().toUpperCase();
   var oh = document.getElementById('offer-header-tag'); if (oh) oh.textContent = t.name.toUpperCase() + ' · INQUIRY FROM CUSTOMER';
   // body.team-fsc ซ่อนทุกอย่างที่เป็น .frt-only (ช่องเฟรทในฟอร์ม, การ์ดค่าเฟรท/ค่าเริ่มต้นในหน้าตั้งค่า)
+  fillPaymentList();
   var so = document.getElementById('set-sheet-offer'); if (so) so.href = t.sheetOffer;
   var sa = document.getElementById('set-sheet-approve'); if (sa) sa.href = t.sheetApprove;
   var lu = document.getElementById('login-users');
@@ -5229,6 +5282,24 @@ function copyLink(mode, btn) {
   if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function(){ prompt('คัดลอกลิงก์นี้', url); });
   else prompt('คัดลอกลิงก์นี้', url);
 }
+function renderPayTerms() {
+  var html = '';
+  PAY_TERMS.forEach(function(grp, g) {
+    html += '<div class="frt-group">' + grp.g + '</div>';
+    grp.items.forEach(function(it, i) {
+      html += '<div class="pay-line"><div><b>' + it.k + '</b>' +
+        '<span>' + it.v.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span></div>' +
+        '<button type="button" class="link-copy" onclick="copyPayTerm(' + g + ',' + i + ', this)">คัดลอก</button></div>';
+    });
+  });
+  document.getElementById('set-payterms').innerHTML = html;
+}
+function copyPayTerm(g, i, btn) {
+  var text = PAY_TERMS[g].items[i].v;
+  var done = function(){ btn.textContent = 'คัดลอกแล้ว'; setTimeout(function(){ btn.textContent = 'คัดลอก'; }, 1800); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function(){ prompt('คัดลอกข้อความนี้', text); });
+  else prompt('คัดลอกข้อความนี้', text);
+}
 function renderModeLinks() {
   var modes = [['offer','ทีมขาย — กรอก Offer'], ['approve','ผู้อนุมัติ — Approve'],
                ['status','เช็คสถานะ — Status'], ['summary','สรุปยอดขาย — Summary']];
@@ -5243,6 +5314,7 @@ function renderModeLinks() {
 
 function renderSettings() {
   renderFreightTable();
+  renderPayTerms();
   renderModeLinks();
   var cfg = getSettings();
   document.getElementById('set-fx').value = cfg.fx || '';

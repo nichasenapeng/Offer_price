@@ -712,3 +712,8 @@ groupId ของ Dekexport 2025 ที่เคยเก็บได้: `Ca52d
 - ฟอร์มมีปุ่ม "+ เพิ่ม Shipment" ใต้ VALID — บรรทัดเพิ่มมีแค่ Shipment + Quantity (ราคาเดียวกันทั้งใบ/สินค้า)
 - เก็บในคอลัมน์เดิม: Shipment ที่จะเสนอ = `A, B` · Quantity per Month = `A = 24 MT (1 FCL); B = 48 MT (2 FCL)` (ไม่แตะ Apps Script) — `parseShipRows_`, `shipValues_`, `addShipRow`
 - การ์ดแสดงทีละบรรทัด; ข้อความเสนอราคาแตกตามบรรทัด และรวม QUANTITY ได้เมื่อทุกบรรทัดเป็น `N MT (n FCL)`
+
+## Payment Term ของ MALAYSIA / ลูกค้าเฉพาะราย (22 ธ.ค. 2026)
+- ข้อความอยู่ที่ `PAY_TERMS` ใน `<script>` แรกของ `index.html` — แก้ที่เดียว ได้ทั้งการ์ดในหน้าตั้งค่า (ปุ่มคัดลอก) และตัวเลือกในช่อง Payment Term
+- Remark ของ TYSON MALAYSIA คัดลอกได้จากหน้าตั้งค่า ไม่ใส่ในใบให้อัตโนมัติ
+- ฝ่าย FSC ไม่เห็น
