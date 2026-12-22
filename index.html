@@ -998,6 +998,15 @@ body::before, body::after { display: none !important; }
 .draft-row-meta{font-size:12px;color:var(--ink-muted);margin-top:2px}
 .draft-tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 8px;border-radius:6px;background:rgba(37,99,235,.1);color:#1d4ed8;margin-left:6px}
 .draft-row-btns{display:flex;gap:6px;flex-shrink:0}
+.ship-box{margin:-2px 0 12px}
+.ship-row{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end;margin-bottom:8px}
+.ship-del,.ship-add{border:1.5px solid var(--border);background:#fff;border-radius:8px;cursor:pointer;font-family:"Sarabun",sans-serif;font-weight:600;color:var(--ink)}
+.ship-del{height:42px;width:42px}
+.ship-add{padding:7px 14px;font-size:13px}
+.ship-add:hover,.ship-del:hover{border-color:var(--red);color:var(--red)}
+.ship-row>*{min-width:0}
+.ship-row input{width:100%;box-sizing:border-box}
+@media(max-width:600px){.ship-row{grid-template-columns:1fr auto;border-bottom:1px solid var(--border);padding-bottom:8px}.ship-row .field{grid-column:1}.ship-del{grid-column:2;grid-row:1 / span 2;align-self:center}}
 .draft-btn{border:1.5px solid var(--border);background:#fff;border-radius:8px;padding:6px 12px;font-family:"Sarabun",sans-serif;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
 .draft-btn:hover{border-color:var(--red);color:var(--red)}
 .draft-btn.primary{background:var(--red);border-color:var(--red);color:#fff}
@@ -1799,6 +1808,19 @@ function firstMissingField_() {
       var el = blocks[i].querySelector(list[j][0]);
       if (el && !el.value.trim()) return { el: el, label: list[j][1], idx: i + 1 };
     }
+    // บรรทัด Shipment ที่เพิ่ม: กรอกช่องหนึ่งแล้วต้องกรอกอีกช่อง และบรรทัดแรกต้องครบด้วย
+    var extra = [].slice.call(blocks[i].querySelectorAll('.ship-row')).filter(function(r) {
+      return r.querySelector('.sh-period').value.trim() || r.querySelector('.sh-qty').value.trim();
+    });
+    if (extra.length) {
+      var need = [[blocks[i].querySelector('.pp-period'), 'Shipment ที่จะเสนอ'], [blocks[i].querySelector('.pp-qty-month'), 'Quantity per Month (MT)']];
+      extra.forEach(function(r) {
+        need.push([r.querySelector('.sh-period'), 'Shipment (บรรทัดที่เพิ่ม)'], [r.querySelector('.sh-qty'), 'Quantity (บรรทัดที่เพิ่ม)']);
+      });
+      for (var n = 0; n < need.length; n++) {
+        if (need[n][0] && !need[n][0].value.trim()) return { el: need[n][0], label: need[n][1], idx: i + 1 };
+      }
+    }
   }
   return null;
 }
@@ -1823,11 +1845,57 @@ function fillNone(id) {
   });
 }
 
+/* ── เสนอหลาย Shipment จำนวนไม่เท่ากัน (ราคาเดียว) ──
+   ชีทเพิ่มคอลัมน์ไม่ได้ จึงเก็บในช่องเดิม: Shipment = "APR 2027, MAY 2027"
+   Quantity per Month = "APR 2027 = 24 MT (1 FCL); MAY 2027 = 48 MT (2 FCL)" */
+function parseShipRows_(qtyMonth) {
+  var segs = String(qtyMonth || '').split(';');
+  if (segs.length < 2) return [];
+  var rows = [];
+  for (var i = 0; i < segs.length; i++) {
+    var k = segs[i].indexOf('=');
+    if (k < 0) return [];
+    rows.push({ s: segs[i].slice(0, k).trim(), q: segs[i].slice(k + 1).trim() });
+  }
+  return rows;
+}
+function shipRowHtml_(s, q) {
+  var esc = function(v) { return String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+  return '<div class="ship-row">' +
+    '<div class="field"><label>Shipment</label><input class="sh-period" type="text" placeholder="เช่น May 2027" value="' + esc(s) + '"></div>' +
+    '<div class="field"><label>Quantity (MT)</label><input class="sh-qty" type="text" placeholder="เช่น 48 MT (2 FCL)" value="' + esc(q) + '"></div>' +
+    '<button type="button" class="ship-del" onclick="this.parentNode.remove()" aria-label="ลบบรรทัดนี้">✕</button>' +
+  '</div>';
+}
+function addShipRow(btn) {
+  var box = btn.parentNode.querySelector('.ship-rows');
+  box.insertAdjacentHTML('beforeend', shipRowHtml_('', ''));
+  box.lastElementChild.querySelector('.sh-period').focus();
+}
+/* รวมช่องหลักกับบรรทัดเพิ่ม → ค่าที่จะบันทึกลงชีท · บรรทัดว่างทั้งคู่ถูกข้าม */
+function shipValues_(b) {
+  var first = { s: (b.querySelector('.pp-period') || {}).value || '', q: (b.querySelector('.pp-qty-month') || {}).value || '' };
+  var extra = [].slice.call(b.querySelectorAll('.ship-row')).map(function(r) {
+    return { s: r.querySelector('.sh-period').value.trim(), q: r.querySelector('.sh-qty').value.trim() };
+  }).filter(function(r) { return r.s || r.q; });
+  if (!extra.length) return { period: first.s, qtyMonth: first.q };
+  var clean = function(v) { return String(v).replace(/[;=]/g, ' ').trim(); };
+  var rows = [first].concat(extra);
+  return {
+    period: rows.map(function(r) { return clean(r.s); }).join(', '),
+    qtyMonth: rows.map(function(r) { return clean(r.s) + ' = ' + clean(r.q); }).join('; ')
+  };
+}
+
 /* ── PRODUCTS ── */
 function addProduct(data) {
   prodCount++;
   var id = prodCount;
   data = data || {};
+  var shipRows = parseShipRows_(data.qtyMonth);
+  if (shipRows.length) {
+    data = Object.assign({}, data, { period: shipRows[0].s, qtyMonth: shipRows[0].q });
+  }
   var cfg = getSettings();   // เติมค่าเริ่มต้นจากหน้าตั้งค่า
   // FSC ไม่ใช้ค่าเฟรท — ไม่เติมค่าตั้งต้นหรือค่าจากตารางท่าเรือให้ ไม่งั้นไปติดใบโดยที่ทีมไม่เห็นช่อง
   var noFrt = window._team === 'fsc';
@@ -1891,6 +1959,10 @@ function addProduct(data) {
           (data.offerDate ? toISO_(data.offerDate) : todayISO_()) + '"></div>' +
       '<div class="field fld-offer-only"><label>VALID (ยืนราคาถึง) <span class="req req-first">*</span></label>' +
         '<input class="pp-valid date-pick" type="date" value="' + toISO_(data.valid) + '"></div>' +
+    '</div>' +
+    '<div class="ship-box">' +
+      '<div class="ship-rows">' + shipRows.slice(1).map(function(r) { return shipRowHtml_(r.s, r.q); }).join('') + '</div>' +
+      '<button type="button" class="ship-add" onclick="addShipRow(this)">+ เพิ่ม Shipment (จำนวนต่างกัน)</button>' +
     '</div>' +
 
     '<div class="g3 frt-only" style="margin-bottom:10px">' +
@@ -1999,10 +2071,10 @@ function getProdData() {
       lastOffer:  (b.querySelector('.pp-last-offer')  ||{}).value||'',
       currency:   (b.querySelector('.pp-currency')    ||{}).value||'',
       other:      (b.querySelector('.pp-other')       ||{}).value||'',
-      period:     (b.querySelector('.pp-period')      ||{}).value||'',
+      period:     shipValues_(b).period,
       offerPrice: (b.querySelector('.pp-offer-price') ||{}).value||'',
       offerMargin:pctPlain_((b.querySelector('.pp-offer-margin')||{}).value||''),
-      qtyMonth:   (b.querySelector('.pp-qty-month')   ||{}).value||'',
+      qtyMonth:   shipValues_(b).qtyMonth,
       offerDate:  fromISO_((b.querySelector('.pp-offer-date')  ||{}).value||''),
       valid:      fromISO_((b.querySelector('.pp-valid')       ||{}).value||''),
       freight:    (b.querySelector('.pp-freight')     ||{}).value||'',
@@ -2560,7 +2632,7 @@ var PASS = 'approvexx';
 var TEAMS = {
   'export': {
     name: 'Export Sales Team', short: 'Export Sales',
-    users: ['NICHA', 'NET', 'EMMA', 'MAI'],
+    users: ['NICHA', 'NET', 'EMMA'],
     offerUrl:   'https://script.google.com/macros/s/AKfycbyAfBG-BNJfw7y7MnbC6t4zC4Vckewu-VGQBBgSnEhAXqHEYRyFxjmKuvoLZxpM-Lw/exec',
     approveUrl: 'https://script.google.com/macros/s/AKfycbzaa16CiQbLUhCNTiIkVSuFhCfEgrYsz342t6GmOc1c-IY3KiOEmvS4ZWXcZHwMAtTS/exec',
     pass: 'approvexx',
@@ -4390,7 +4462,21 @@ function offerMsgText_(d, kind) {
   };
   var blocks = prods.map(function(p, i) {
     var qty = p.qty || p.qtyMonth || d.qtyMonth || '-';
-    return [p.type || '-', 'QUANTITY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'OFFER : ' + price(p, i)].join('\n');
+    var rows = parseShipRows_(p.qtyMonth || (prods.length === 1 ? d.qtyMonth : ''));
+    var ship;
+    if (rows.length) {
+      // รวมยอดได้เมื่อทุกบรรทัดเป็น "N MT (n FCL)" ไม่งั้นใช้ Quantity Request
+      var mt = 0, fcl = 0, sum = rows.every(function(r) {
+        var q = r.q.match(/^([\d,.]+)\s*MT\s*\(\s*(\d+)\s*FCL\s*\)$/i);
+        if (q) { mt += parseFloat(q[1].replace(/,/g, '')); fcl += +q[2]; }
+        return !!q;
+      });
+      if (sum) qty = (Math.round(mt * 1000) / 1000) + ' MT (' + fcl + ' FCL)';
+      ship = 'SHIPMENT :\n' + rows.map(function(r) { return r.s + ' = ' + r.q; }).join('\n');
+    } else {
+      ship = shipmentLines_(qty, p.period || d.period || p.months);
+    }
+    return [p.type || '-', 'QUANTITY : ' + qty, ship, '', 'OFFER : ' + price(p, i)].join('\n');
   }).join('\n\n');
   var body = 'DATE : ' + date + '\nVALID : ' + valid + '\n\n' + blocks + '\n\nPORT : ' + (d.port || '-');
   if (kind === 'mail') {
@@ -4498,7 +4584,7 @@ function renderCards() {
             (ap ? fmtPrice_(ap) : (p.offerPrice ? 'ตามที่เสนอ' : '—')) + '</span></td>';
         })() : '') +
         (showPeriod ? '<td style="color:#555">' + (p.period || '—') + '</td>' : '') +
-        (showQtyM   ? '<td style="color:#555">' + (p.qtyMonth || '—') + '</td>' : '') +
+        (showQtyM   ? '<td style="color:#555">' + (String(p.qtyMonth || '—').replace(/; /g, '<br>')) + '</td>' : '') +
         (showDate   ? '<td style="color:#555">' + (p.offerDate || '—') + '</td>' : '') +
         (showValid  ? '<td style="color:#555">' + (p.valid || '—') + '</td>' : '') +
         '</tr>';
@@ -4536,7 +4622,7 @@ function renderCards() {
           : (d.offerMargin ? '<div class="detail-cell"><div class="dl">%Margin</div><div class="dv ' + (mgClass(d.offerMargin) === 'mg-h' ? 'dv-green' : mgClass(d.offerMargin) === 'mg-l' ? 'dv-red' : '') + '">' + fmtMargin_(d.offerMargin) + '</div></div>' : '')) +
         (qtyMonthSplit_(d)
           ? detailSplitCell_('Qty/Month')
-          : (d.qtyMonth ? '<div class="detail-cell"><div class="dl">Qty/Month</div><div class="dv">' + d.qtyMonth + '</div></div>' : '')) +
+          : (d.qtyMonth ? '<div class="detail-cell"><div class="dl">Qty/Month</div><div class="dv">' + String(d.qtyMonth).replace(/; /g, '<br>') + '</div></div>' : '')) +
         (d.offerKind === 'idea' ? '' : prodVaries_(d, 'offerDate')
           ? detailSplitCell_('Date ที่จะเสนอ')
           : (d.offerDate ? '<div class="detail-cell"><div class="dl">Date ที่จะเสนอ</div><div class="dv">' + d.offerDate + '</div></div>' : '')) +

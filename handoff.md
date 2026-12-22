@@ -619,7 +619,7 @@ token หมดอายุบ่อย และเวลา refresh เอง�
 
 ## ผู้ใช้
 
-**Export Sales Team** — NICHA · NET · KAN · EMMA · MAI
+**Export Sales Team** — NICHA · NET · KAN · EMMA (MAI ลาออก เอาออก 22 ธ.ค. 2026)
 **Food Supply Chain** — MAY · MILK · ANCHAN · TIK · ICE
 **ผู้อนุมัติ** — Approver 1 (A1), Approver 2 (A2) · รหัสผ่าน `approvexx` (ตัวแปร `PASS` ในโค้ด)
 เปลี่ยนรหัส = แก้ `PASS` แล้ว deploy — โหมด Status และ Summary ไม่ต้องใช้รหัส เข้าได้เลยเหมือนเดิม
@@ -707,3 +707,8 @@ groupId ของ Dekexport 2025 ที่เคยเก็บได้: `Ca52d
 ## คัดลอกใบจากหน้า Status (22 ธ.ค. 2026)
 - ทุกใบในหน้า Status (ยกเว้นถังขยะ) มีปุ่ม "คัดลอกเป็นใบใหม่" → `reviseOffer(ref, 'duplicate')`
 - กรอกฟอร์มจากใบเดิม แต่เว้น DATE/VALID, ไม่เลือกชื่อคนส่งให้ (NICHA ได้ Approve 1 อัตโนมัติ จึงต้องกดเลือกเอง), ไม่ตั้ง `_reviseFrom`/`_supersedeOnSubmit` ใบเดิมไม่เปลี่ยน
+
+## เสนอหลาย Shipment จำนวนต่างกัน (22 ธ.ค. 2026)
+- ฟอร์มมีปุ่ม "+ เพิ่ม Shipment" ใต้ VALID — บรรทัดเพิ่มมีแค่ Shipment + Quantity (ราคาเดียวกันทั้งใบ/สินค้า)
+- เก็บในคอลัมน์เดิม: Shipment ที่จะเสนอ = `A, B` · Quantity per Month = `A = 24 MT (1 FCL); B = 48 MT (2 FCL)` (ไม่แตะ Apps Script) — `parseShipRows_`, `shipValues_`, `addShipRow`
+- การ์ดแสดงทีละบรรทัด; ข้อความเสนอราคาแตกตามบรรทัด และรวม QUANTITY ได้เมื่อทุกบรรทัดเป็น `N MT (n FCL)`
