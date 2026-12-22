@@ -4369,10 +4369,10 @@ function shipmentLines_(qty, period) {
     var mt = parseFloat(q[1].replace(/,/g, '')) / months.length, fcl = +q[2] / months.length;
     if (fcl === Math.floor(fcl) && fcl >= 1) {
       var each = (Math.round(mt * 1000) / 1000) + ' MT (' + fcl + ' FCL)';
-      return 'Shipment :\n' + months.map(function(m) { return m + ' = ' + each; }).join('\n');
+      return 'SHIPMENT :\n' + months.map(function(m) { return m + ' = ' + each; }).join('\n');
     }
   }
-  return 'Shipment : ' + (period || '-');
+  return 'SHIPMENT : ' + (period || '-');
 }
 function offerMsgText_(d, kind) {
   var av = approvals[d.ref] || {};
@@ -4390,7 +4390,7 @@ function offerMsgText_(d, kind) {
   };
   var blocks = prods.map(function(p, i) {
     var qty = p.qty || p.qtyMonth || d.qtyMonth || '-';
-    return [p.type || '-', 'QTY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'Offer : ' + price(p, i)].join('\n');
+    return [p.type || '-', 'QUANTITY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'Offer : ' + price(p, i)].join('\n');
   }).join('\n\n');
   var body = 'DATE : ' + date + '\nVALID : ' + valid + '\n\n' + blocks + '\n\nPort : ' + (d.port || '-');
   if (kind === 'mail') {
