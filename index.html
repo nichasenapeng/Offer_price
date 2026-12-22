@@ -4390,9 +4390,9 @@ function offerMsgText_(d, kind) {
   };
   var blocks = prods.map(function(p, i) {
     var qty = p.qty || p.qtyMonth || d.qtyMonth || '-';
-    return [p.type || '-', 'QUANTITY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'Offer : ' + price(p, i)].join('\n');
+    return [p.type || '-', 'QUANTITY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'OFFER : ' + price(p, i)].join('\n');
   }).join('\n\n');
-  var body = 'DATE : ' + date + '\nVALID : ' + valid + '\n\n' + blocks + '\n\nPort : ' + (d.port || '-');
+  var body = 'DATE : ' + date + '\nVALID : ' + valid + '\n\n' + blocks + '\n\nPORT : ' + (d.port || '-');
   if (kind === 'mail') {
     return 'Dear ' + (d.contact || 'xx') + ',\n\nPlease kindly find the official offer as follows:\n\n' + body +
       '\n\nPlease kindly check and let us know within the validity date.\n\nThank you.';
