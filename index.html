@@ -4338,6 +4338,86 @@ function saveRemarks() {
   });
 }
 
+/* ── ข้อความเสนอราคาหลังอนุมัติ: แจ้งผู้บริหาร (ห้อง 4DX) และอีเมลลูกค้า ──
+   ใช้ราคาที่อนุมัติ (A2 ก่อน) · DATE = วันนี้ · แก้ในช่องได้ก่อนคัดลอก */
+function monthsOf_(text) {
+  var M = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  var t = String(text || '').toUpperCase().trim();
+  var r = t.match(/^([A-Z]{3,9})\.?\s*(\d{4})?\s*(?:-|–|TO)\s*([A-Z]{3,9})\.?\s*(\d{4})$/);
+  if (r) {
+    var a = M.indexOf(r[1].slice(0, 3)), b = M.indexOf(r[3].slice(0, 3));
+    if (a < 0 || b < 0) return [];
+    var y2 = +r[4], y1 = r[2] ? +r[2] : (a <= b ? y2 : y2 - 1);
+    var out = [];
+    for (var k = y1 * 12 + a; k <= y2 * 12 + b && out.length < 36; k++) out.push(M[k % 12] + ' ' + Math.floor(k / 12));
+    return out;
+  }
+  var parts = t.split(/\s*,\s*/);
+  var ok = parts.every(function(x) { var q = x.match(/^([A-Z]{3})[A-Z]*\s+\d{4}$/); return q && M.indexOf(q[1]) >= 0; });
+  return ok ? parts : [];
+}
+/* แตกยอดรวมลงรายเดือนเฉพาะเมื่อหารลงตัว ("216 MT (9 FCL)" กับ 9 เดือน) ไม่งั้นแสดงช่วงตามที่พิมพ์ */
+function shipmentLines_(qty, period) {
+  var months = monthsOf_(period);
+  var q = String(qty || '').match(/^\s*([\d,.]+)\s*MT\s*\(\s*(\d+)\s*FCL\s*\)\s*$/i);
+  if (q && months.length) {
+    var mt = parseFloat(q[1].replace(/,/g, '')) / months.length, fcl = +q[2] / months.length;
+    if (fcl === Math.floor(fcl) && fcl >= 1) {
+      var each = (Math.round(mt * 1000) / 1000) + ' MT (' + fcl + ' FCL)';
+      return 'Shipment :\n' + months.map(function(m) { return m + ' = ' + each; }).join('\n');
+    }
+  }
+  return 'Shipment : ' + (period || '-');
+}
+function offerMsgText_(d, kind) {
+  var av = approvals[d.ref] || {};
+  var iso = todayISO().split('-');
+  var date = iso[2] + '/' + iso[1] + '/' + iso[0];
+  var valid = (av.extState === 'approved' && av.extValid) || d.valid || '-';
+  var prods = (d.products && d.products.length) ? d.products : [{}];
+  var price = function(p, i) {
+    var raw = String((prods.length > 1 && apHasPerProduct_(d.ref)) ? apPriceForProduct_(d.ref, d, i)
+      : (prods.length > 1 && !priceChanged_(d.ref, d)) ? (p.offerPrice || d.offerPrice) : approvedPrice_(d.ref, d)).trim();
+    var m = raw.match(/^\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:USD\s*\/\s*MT|USD|THB\s*\/\s*kg|THB)?$/i);
+    if (!m) return raw || '-';
+    var n = m[1].replace(/,/g, '');
+    return (kind === 'mail' ? Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) : n) + ' ' + priceUnit_();
+  };
+  var blocks = prods.map(function(p, i) {
+    var qty = p.qty || p.qtyMonth || d.qtyMonth || '-';
+    return [p.type || '-', 'QTY : ' + qty, shipmentLines_(qty, p.period || d.period || p.months), '', 'Offer : ' + price(p, i)].join('\n');
+  }).join('\n\n');
+  var body = 'DATE : ' + date + '\nVALID : ' + valid + '\n\n' + blocks + '\n\nPort : ' + (d.port || '-');
+  if (kind === 'mail') {
+    return 'Dear ' + (d.contact || 'xx') + ',\n\nPlease kindly find the official offer as follows:\n\n' + body +
+      '\n\nPlease kindly check and let us know within the validity date.\n\nThank you.';
+  }
+  return 'เรียนผู้บริหาร แจ้งเพื่อทราบค่ะ \n\nเสนอราคา ' + (d.company || '-') + '\n\n' + body + '\n\nขอบคุณค่ะ';
+}
+function offerMsgBox_(d) {
+  return '<div class="nego-row"><div class="slot-label">ข้อความเสนอราคา</div><div class="vote-buttons">' +
+      '<button class="draft-btn" onclick="showOfferMsg(\'' + d.ref + '\',\'boss\')">📋 แจ้งผู้บริหาร (ห้อง 4DX)</button>' +
+      '<button class="draft-btn" onclick="showOfferMsg(\'' + d.ref + '\',\'mail\')">✉️ อีเมลเสนอลูกค้า</button>' +
+    '</div><div id="offer-msg-' + d.ref + '" style="display:none;margin-top:10px">' +
+      '<textarea class="close-input close-remark" rows="18" style="width:100%"></textarea>' +
+      '<div class="vote-buttons" style="margin-top:8px"><button class="draft-btn primary" onclick="copyOfferMsg(\'' + d.ref + '\')">คัดลอกข้อความ</button></div>' +
+    '</div></div>';
+}
+function showOfferMsg(ref, kind) {
+  var d = DATA.filter(function(x) { return x.ref === ref; })[0];
+  var box = document.getElementById('offer-msg-' + ref);
+  if (!d || !box) return;
+  box.querySelector('textarea').value = offerMsgText_(d, kind);
+  box.style.display = 'block';
+}
+function copyOfferMsg(ref) {
+  var ta = document.querySelector('#offer-msg-' + ref + ' textarea');
+  if (!ta) return;
+  var done = function() { showToast('คัดลอกข้อความแล้ว', 'green'); };
+  var fallback = function() { ta.select(); if (document.execCommand('copy')) done(); else showToast('คัดลอกไม่ได้ กด Cmd+C ที่ข้อความที่เลือกไว้', 'red'); };
+  if (navigator.clipboard) navigator.clipboard.writeText(ta.value).then(done, fallback); else fallback();
+}
+
 function renderCards() {
   if (window._summaryMode) { renderSummary_(); return; }
   saveRemarks();
@@ -4750,6 +4830,7 @@ function renderCards() {
         apVoteLine_(d) +
         apPriceBox_(d) +
         approverNotes_(d) +
+        (status === 'approved' ? offerMsgBox_(d) : '') +
         negotiate +
         '<div class="slot-label">ผลการขาย (หลังอนุมัติ)</div>' + closeInner + '</div></div>';
     }
