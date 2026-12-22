@@ -3792,10 +3792,12 @@ function reviseOffer(ref, mode) {
   if (av.remarkA1) reasons.push('Approve 1: ' + av.remarkA1);
   if (av.remarkA2) reasons.push('Approve 2: ' + av.remarkA2);
 
+  // duplicate = คัดลอกไปทำใบใหม่ (ลูกค้าเดิมหรือรายอื่น) ใบเดิมไม่ถูกแตะ
+  var dup = mode === 'duplicate';
   if (mode !== 'bidding') window._supersedeOnSubmit = null;
   window._draftId = null;   // ใบแก้ไข/bidding เริ่ม draft ใหม่ของตัวเองเมื่อเริ่มแก้
   enterRole('offer');
-  if (d.salesUser) selectUser(d.salesUser);
+  if (d.salesUser && !dup) selectUser(d.salesUser);   // คัดลอก: ให้คนกดเลือกชื่อตัวเอง (มีผลกับ Approve อัตโนมัติ)
 
   document.getElementById('c-company').value  = d.company   || '';
   document.getElementById('c-port').value     = d.port      || '';
@@ -3830,7 +3832,7 @@ function reviseOffer(ref, mode) {
       other:      own ? (p.other || '')      : (idx === 0 ? (d.other || '') : ''),
       period: pick('period', ownMeta), offerPrice: pick('offerPrice', ownMeta),
       offerMargin: pick('offerMargin', ownMeta), qtyMonth: pick('qtyMonth', own),
-      offerDate: pick('offerDate', ownMeta), valid: pick('valid', ownMeta),
+      offerDate: dup ? '' : pick('offerDate', ownMeta), valid: dup ? '' : pick('valid', ownMeta),
       freight: pick('freight', ownMeta), mtPerCont: pick('mtPerCont', ownMeta), fx: pick('fx', ownMeta)
     });
   });
@@ -3839,12 +3841,15 @@ function reviseOffer(ref, mode) {
     ? 'ต่อรองจาก ' + ref + ' (เคยอนุมัติแล้ว) — ลูกค้าขอ bidding ใหม่'
     : 'แก้ไขจาก ' + ref + (reasons.length ? ' — เหตุผลที่ถูกปฏิเสธ: ' + reasons.join(' / ') : '');
   var rem = document.getElementById('t-remark');
-  if (rem) rem.value = note + (d.remark ? '\n' + d.remark : '');
-  window._reviseFrom = ref;
+  if (rem) rem.value = dup ? (d.remark || '') : note + (d.remark ? '\n' + d.remark : '');
+  window._reviseFrom = dup ? null : ref;
 
   var banner = document.getElementById('revise-banner');
   if (banner) {
-    banner.innerHTML = (mode === 'bidding'
+    banner.innerHTML = dup
+      ? '<b>คัดลอกจากใบ ' + ref + ' (' + draftEsc_(d.company || '—') + ')</b>' +
+        '<div class="revise-hint">ส่งแล้วจะเป็นใบใหม่ ใบเดิมไม่เปลี่ยน — ถ้าเสนอลูกค้ารายอื่น แก้ชื่อลูกค้า / Port / เงื่อนไข และเช็คราคาเดิมที่ติดมาด้วย · DATE และ VALID ต้องกรอกใหม่</div>'
+      : (mode === 'bidding'
         ? '<b>ต่อรองใหม่จากใบ ' + ref + ' (เคยอนุมัติแล้ว)</b>' +
           '<div class="revise-reason">ลูกค้าขอ bidding ใหม่ — ใบเดิมจะถูกปิดเป็น "bidding" เมื่อส่งใบใหม่สำเร็จ</div>'
         : '<b>กำลังแก้ไขใบที่ถูกปฏิเสธ ' + ref + '</b>' +
@@ -4863,6 +4868,9 @@ function renderCards() {
       hist +
       (d.remark ? '<div class="remark-row"><b>หมายเหตุ:</b> ' + d.remark + '</div>' : '') +
       approveHtml +
+      (window._statusMode && status !== 'deleted'
+        ? '<div class="approve-section" style="padding-top:12px;padding-bottom:12px"><button class="draft-btn" onclick="reviseOffer(\'' + d.ref + '\',\'duplicate\')">⧉ คัดลอกเป็นใบใหม่</button></div>'
+        : '') +
     '</div>';
   });
 
